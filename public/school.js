@@ -5,8 +5,8 @@
 export const LEAVE_MS = 7000;
 const PERSONAL_SPACE = 0.16;
 const SWIM_AREA = { x0: 0.08, x1: 0.92, y0: 0.15, y1: 0.7 };
-// Keep wandering targets out from under the QR card in the bottom-right corner.
-const QR_CORNER = { x: 0.74, y: 0.48 };
+// Fish centres stay this far from the bottom-right QR card so neither the fish nor its name slides under it.
+const QR_CORNER = { x: 0.74, y: 0.52 };
 
 export function createFishEntity(data, kind, now, rand = Math.random) {
   const fromLeft = rand() < 0.5;
@@ -98,7 +98,10 @@ export function stepSchool(school, dt, now, view, { ready = () => true, rand = M
     separate(f, school, dt, view);
     f.x += f.vx * dt;
     f.y += f.vy * dt * view.aspect;
-    if (f.phase.kind === 'swimming') keepInWater(f);
+    if (f.phase.kind === 'swimming') {
+      keepInWater(f);
+      leaveQrCorner(f, dt);
+    }
     f.bob += dt * 1.4;
     f.wiggle += dt * (3 + Math.hypot(f.vx, f.vy) * 60);
     if (Math.abs(f.vx) > 0.004) f.dir += (Math.sign(f.vx) - f.dir) * Math.min(1, dt * 2.5);
@@ -127,6 +130,13 @@ function keepInWater(f) {
     f.y = y;
     f.vy = 0;
   }
+}
+
+function leaveQrCorner(f, dt) {
+  const dx = f.x - QR_CORNER.x, dy = f.y - QR_CORNER.y;
+  if (dx <= 0 || dy <= 0) return;
+  const push = 0.6 * dt;
+  if (dx < dy) f.vx -= push; else f.vy -= push / 2;
 }
 
 function steer(f, target, speed, dt, view, responsiveness) {

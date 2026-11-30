@@ -105,3 +105,12 @@ test('crowded swimming fish never get pushed above the water or into the sand', 
     for (const f of school.values()) assert.ok(f.y >= 0.12 && f.y <= 0.75, `y=${f.y} at step ${t}`);
   }
 });
+
+test('a fish that drifts into the QR corner swims back out of it', () => {
+  const school = new Map();
+  reconcile(school, [{ id: 'qr', name: 'qr', facing: 'left' }], { initial: true, now: 0, rand: () => 0.5 });
+  const f = school.get('qr');
+  Object.assign(f, { x: 0.86, y: 0.66, vx: 0.04, vy: 0.01, target: { x: 0.9, y: 0.69 } });
+  for (let t = 0; t < 30 * 6; t++) stepSchool(school, 1 / 30, t * 33, view);
+  assert.ok(f.x <= 0.76 || f.y <= 0.54, `still in corner at x=${f.x.toFixed(3)} y=${f.y.toFixed(3)}`);
+});
