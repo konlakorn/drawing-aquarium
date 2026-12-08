@@ -29,16 +29,16 @@ test('active() is the newest TANK_CAPACITY fish, oldest first', async () => {
     store.active().map((f) => f.name),
     added.slice(-TANK_CAPACITY).map((f) => f.name),
   );
-  assert.equal(store.active().length, 10);
+  assert.equal(store.active().length, 20);
 });
 
 test('state survives reopening the store', async () => {
   const store = await openStore(dir);
-  const added = await addMany(store, 12);
-  await store.remove(added[11].id);
+  const added = await addMany(store, 22);
+  await store.remove(added[21].id);
   const reopened = await openStore(dir);
   assert.deepEqual(reopened.all(), store.all());
-  assert.deepEqual(reopened.active().map((f) => f.name), added.slice(1, 11).map((f) => f.name));
+  assert.deepEqual(reopened.active().map((f) => f.name), added.slice(1, 21).map((f) => f.name));
 });
 
 test('keeps only the newest KEEP_ON_DISK records and images', async () => {

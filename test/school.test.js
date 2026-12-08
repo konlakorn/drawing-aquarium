@@ -95,7 +95,7 @@ test('entering fish wait off-screen until their image is ready', () => {
 
 test('crowded swimming fish never get pushed above the water or into the sand', () => {
   const school = new Map();
-  const snapshot = Array.from({ length: 10 }, (_, i) => ({ id: `crowd${i}`, name: '', facing: 'left' }));
+  const snapshot = Array.from({ length: 20 }, (_, i) => ({ id: `crowd${i}`, name: '', facing: 'left' }));
   reconcile(school, snapshot, { initial: true, now: 0, rand: () => 0.01 });
   let i = 0;
   for (const f of school.values()) f.x = 0.5 + (i++) * 0.001;

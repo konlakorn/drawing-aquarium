@@ -3,7 +3,7 @@
 // per second on both axes so steering is isotropic on any aspect ratio.
 
 export const LEAVE_MS = 7000;
-const PERSONAL_SPACE = 0.16;
+const PERSONAL_SPACE = 0.12;
 const SWIM_AREA = { x0: 0.08, x1: 0.92, y0: 0.15, y1: 0.7 };
 // Fish centres stay this far from the bottom-right QR card so neither the fish nor its name slides under it.
 const QR_CORNER = { x: 0.74, y: 0.52 };
@@ -20,7 +20,7 @@ export function createFishEntity(data, kind, now, rand = Math.random) {
     y: lerp(SWIM_AREA.y0, SWIM_AREA.y1, rand()),
     vx: inside ? 0 : fromLeft ? 0.08 : -0.08,
     vy: 0,
-    size: 0.12 + rand() * 0.06,
+    size: 0.09 + rand() * 0.04,
     cruise: 0.035 + rand() * 0.03,
     wiggle: rand() * Math.PI * 2,
     bob: rand() * Math.PI * 2,
