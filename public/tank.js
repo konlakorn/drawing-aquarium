@@ -75,7 +75,7 @@ soundButton.addEventListener('click', async () => {
 function fishSize(f, img) {
   let w = W * f.size;
   let h = (w * img.naturalHeight) / img.naturalWidth;
-  const maxH = H * 0.28;
+  const maxH = H * 0.2;
   if (h > maxH) {
     w *= maxH / h;
     h = maxH;
@@ -108,22 +108,22 @@ function drawFish(f, img, now) {
   }
   ctx.restore();
 
-  return f.name ? { text: f.name, x: cx, y: cy + h / 2 + H * 0.012, alpha } : null;
+  return f.name ? { text: f.name, x: cx, y: cy + h / 2 + H * 0.008, alpha } : null;
 }
 
 function drawLabel({ text, x, y, alpha }) {
-  const size = Math.max(14, Math.min(34, W * 0.016));
+  const size = Math.max(11, Math.min(24, W * 0.0115));
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.font = `600 ${size}px Mali, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const padX = size * 0.6;
+  const padX = size * 0.5;
   const boxW = ctx.measureText(text).width + padX * 2;
-  const boxH = size * 1.6;
+  const boxH = size * 1.45;
   ctx.fillStyle = 'rgba(255, 253, 246, 0.9)';
   ctx.strokeStyle = 'rgba(11, 79, 122, 0.35)';
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.roundRect(x - boxW / 2, y, boxW, boxH, boxH / 2);
   ctx.fill();
