@@ -35,7 +35,7 @@ function loadImage(id) {
     const f = school.get(id);
     if (f?.phase.kind !== 'entering') return;
     const y = f.y * H;
-    scene.burst(f.x < 0.5 ? W * 0.03 : W * 0.97, y, W * f.size);
+    scene.burst(f.x < 0.5 ? W * 0.03 : W * 0.97, y, fishScale() * f.size);
     sound.entrance();
   };
   images.set(id, img);
@@ -72,8 +72,11 @@ soundButton.addEventListener('click', async () => {
   soundButton.setAttribute('aria-label', on ? 'ปิดเสียง' : 'เปิดเสียง');
 });
 
+// On an ultrawide screen the tank is short, so sizing fish by width alone makes them too big for it.
+const fishScale = () => Math.min(W, (H * 16) / 9);
+
 function fishSize(f, img) {
-  let w = W * f.size;
+  let w = fishScale() * f.size;
   let h = (w * img.naturalHeight) / img.naturalWidth;
   const maxH = H * 0.2;
   if (h > maxH) {
@@ -112,7 +115,7 @@ function drawFish(f, img, now) {
 }
 
 function drawLabel({ text, x, y, alpha }) {
-  const size = Math.max(11, Math.min(24, W * 0.0115));
+  const size = Math.max(11, Math.min(24, fishScale() * 0.0115));
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.font = `600 ${size}px Mali, sans-serif`;

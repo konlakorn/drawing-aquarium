@@ -114,3 +114,14 @@ test('a fish that drifts into the QR corner swims back out of it', () => {
   for (let t = 0; t < 30 * 6; t++) stepSchool(school, 1 / 30, t * 33, view);
   assert.ok(f.x <= 0.76 || f.y <= 0.54, `still in corner at x=${f.x.toFixed(3)} y=${f.y.toFixed(3)}`);
 });
+
+test('a full tank keeps every fish swimming, even on an ultrawide screen', async () => {
+  const { measureMotion } = await import('../scripts/motion-check.js');
+  for (const aspect of [16 / 9, 32 / 9]) {
+    for (const seed of [7, 99]) {
+      const m = measureMotion({ count: 20, aspect, seed });
+      assert.equal(m.stuck, 0, `aspect ${aspect.toFixed(2)} seed ${seed}: ${m.stuck} fish barely moved`);
+      assert.ok(m.least > 0.15, `aspect ${aspect.toFixed(2)} seed ${seed}: least roam ${m.least.toFixed(3)}`);
+    }
+  }
+});

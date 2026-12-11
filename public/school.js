@@ -4,6 +4,7 @@
 
 export const LEAVE_MS = 7000;
 const PERSONAL_SPACE = 0.13;
+const STALL_MS = 4000;
 const SWIM_AREA = { x0: 0.08, x1: 0.92, y0: 0.15, y1: 0.7 };
 // Fish centres stay this far from the bottom-right QR card so neither the fish nor its name slides under it.
 const QR_CORNER = { x: 0.74, y: 0.52 };
@@ -26,6 +27,7 @@ export function createFishEntity(data, kind, now, rand = Math.random) {
     bob: rand() * Math.PI * 2,
     dir: inside ? (rand() < 0.5 ? -1 : 1) : fromLeft ? 1 : -1,
     target: null,
+    progress: { best: Infinity, at: now },
   };
   f.target = kind === 'entering'
     ? { x: fromLeft ? lerp(0.15, 0.4, rand()) : lerp(0.6, 0.85, rand()), y: f.y }
@@ -44,7 +46,7 @@ export function reconcile(school, snapshot, { initial = false, now = 0, rand = M
       if (kind === 'entering') entered.push(data.id);
     } else if (f.phase.kind === 'leaving') {
       f.phase = { kind: 'swimming', since: now };
-      f.target = pickTarget(rand);
+      retarget(f, now, rand);
     }
   }
   for (const f of school.values()) {
@@ -65,15 +67,18 @@ const PHASES = {
     steer(f, f.target, 0.12, dt, view, 1.5);
     if (f.x > SWIM_AREA.x0 && f.x < SWIM_AREA.x1 && Math.abs(f.x - f.target.x) < 0.05) {
       f.phase = { kind: 'swimming', since: now };
-      f.target = pickTarget(rand);
+      retarget(f, now, rand);
     }
   },
 
-  swimming(f, dt, now, view, rand) {
+  swimming(f, dt, now, view, rand, school) {
     const speed = f.cruise * (0.75 + 0.35 * Math.sin(now / 1000 * 0.45 + f.bob));
-    steer(f, f.target, speed, dt, view, 0.8);
+    steer(f, f.target, speed, dt, view, 0.8, avoidance(f, school, view));
     const dx = (f.target.x - f.x), dy = (f.target.y - f.y) / view.aspect;
-    if (Math.hypot(dx, dy) < 0.03) f.target = pickTarget(rand);
+    const d = Math.hypot(dx, dy);
+    if (d < 0.03) return retarget(f, now, rand);
+    if (d < f.progress.best - 0.01) f.progress = { best: d, at: now };
+    else if (now - f.progress.at > STALL_MS) retarget(f, now, rand);
   },
 
   leaving(f, dt, now, view) {
@@ -91,11 +96,10 @@ export function stepSchool(school, dt, now, view, { ready = () => true, rand = M
       f.phase.since = now;
       continue;
     }
-    if (PHASES[f.phase.kind](f, dt, now, view, rand) === 'gone') {
+    if (PHASES[f.phase.kind](f, dt, now, view, rand, school) === 'gone') {
       school.delete(f.id);
       continue;
     }
-    separate(f, school, dt, view);
     f.x += f.vx * dt;
     f.y += f.vy * dt * view.aspect;
     if (f.phase.kind === 'swimming') {
@@ -108,19 +112,24 @@ export function stepSchool(school, dt, now, view, { ready = () => true, rand = M
   }
 }
 
-// Ten fish of 12-18% tank width otherwise bunch up and hide each other's names.
-function separate(f, school, dt, view) {
-  if (f.phase.kind !== 'swimming') return;
+// Neighbours bend a fish's heading but never cancel its speed: two fish meeting head-on in a
+// short ultrawide tank otherwise push straight back at each other and both freeze in place.
+// Spacing shrinks with the room each fish actually has, so a crowded or wide tank stays moving.
+function avoidance(f, school, view) {
+  const room = (SWIM_AREA.x1 - SWIM_AREA.x0) * ((SWIM_AREA.y1 - SWIM_AREA.y0) / view.aspect);
+  const space = Math.min(PERSONAL_SPACE, 0.9 * Math.sqrt(room / Math.max(1, school.size)));
+  let ax = 0, ay = 0;
   for (const o of school.values()) {
     if (o === f || o.phase.kind === 'leaving') continue;
     const dx = f.x - o.x;
     const dy = (f.y - o.y) / view.aspect;
     const d = Math.hypot(dx, dy);
-    if (d >= PERSONAL_SPACE || d === 0) continue;
-    const push = ((PERSONAL_SPACE - d) / PERSONAL_SPACE) * 0.25 * dt;
-    f.vx += (dx / d) * push;
-    f.vy += (dy / d) * push;
+    if (d >= space || d === 0) continue;
+    const w = (2 * (space - d)) / space;
+    ax += (dx / d) * w;
+    ay += (dy / d) * w;
   }
+  return { x: ax, y: ay };
 }
 
 // Separation can shove a fish past the top edge or into the sand faster than steering pulls it back.
@@ -139,13 +148,26 @@ function leaveQrCorner(f, dt) {
   if (dx < dy) f.vx -= push; else f.vy -= push / 2;
 }
 
-function steer(f, target, speed, dt, view, responsiveness) {
-  const dx = target.x - f.x;
-  const dy = (target.y - f.y) / view.aspect;
-  const d = Math.hypot(dx, dy) || 1;
+function steer(f, target, speed, dt, view, responsiveness, nudge = { x: 0, y: 0 }) {
+  const tx = target.x - f.x;
+  const ty = (target.y - f.y) / view.aspect;
+  const td = Math.hypot(tx, ty) || 1;
+  let hx = tx / td + nudge.x;
+  let hy = ty / td + nudge.y;
+  let hd = Math.hypot(hx, hy);
+  if (hd < 0.2) {
+    hx = tx / td;
+    hy = ty / td;
+    hd = 1;
+  }
   const k = Math.min(1, dt * responsiveness);
-  f.vx += ((dx / d) * speed - f.vx) * k;
-  f.vy += ((dy / d) * speed * 0.6 - f.vy) * k;
+  f.vx += ((hx / hd) * speed - f.vx) * k;
+  f.vy += ((hy / hd) * speed * 0.6 - f.vy) * k;
+}
+
+function retarget(f, now, rand) {
+  f.target = pickTarget(rand);
+  f.progress = { best: Infinity, at: now };
 }
 
 function pickTarget(rand) {
